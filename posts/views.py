@@ -90,11 +90,13 @@ def add_comment(request, pk):
 @login_required
 def like_post(request, pk):
     post = get_object_or_404(Post, pk=pk)
-    # Simple toggle logic
-    if post.likes.filter(id=request.user.id).exists():
-        post.likes.remove(request.user)
-    else:
-        post.likes.add(request.user)
+    try:
+        if post.likes.filter(id=request.user.id).exists():
+            post.likes.remove(request.user)
+        else:
+            post.likes.add(request.user)
+    except Exception as e:
+        # Log the error (for now just print to console as we don't have a logger set up)
+        print(f"Error liking post {pk}: {e}")
     
-    # Redirect back to where the request came from roughly
     return redirect(request.META.get('HTTP_REFERER', 'post-home'))

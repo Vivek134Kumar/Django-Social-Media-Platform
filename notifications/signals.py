@@ -22,14 +22,17 @@ def comment_notification(sender, instance, created, **kwargs):
             )
             
             # Send Real-time notification
-            channel_layer = get_channel_layer()
-            async_to_sync(channel_layer.group_send)(
-                f'notifications_{instance.post.author.id}',
-                {
-                    'type': 'send_notification',
-                    'message': f'{instance.author.username} commented on your post'
-                }
-            )
+            try:
+                channel_layer = get_channel_layer()
+                async_to_sync(channel_layer.group_send)(
+                    f'notifications_{instance.post.author.id}',
+                    {
+                        'type': 'send_notification',
+                        'message': f'{instance.author.username} commented on your post'
+                    }
+                )
+            except Exception as e:
+                print(f"Failed to send comment notification: {e}")
 
 # Notify on Friend Request
 @receiver(post_save, sender=FriendRequest)
@@ -43,14 +46,17 @@ def friend_request_notification(sender, instance, created, **kwargs):
         )
         
         # Send Real-time notification
-        channel_layer = get_channel_layer()
-        async_to_sync(channel_layer.group_send)(
-            f'notifications_{instance.to_user.id}',
-            {
-                'type': 'send_notification',
-                'message': f'{instance.from_user.username} sent you a friend request'
-            }
-        )
+        try:
+            channel_layer = get_channel_layer()
+            async_to_sync(channel_layer.group_send)(
+                f'notifications_{instance.to_user.id}',
+                {
+                    'type': 'send_notification',
+                    'message': f'{instance.from_user.username} sent you a friend request'
+                }
+            )
+        except Exception as e:
+            print(f"Failed to send friend request notification: {e}")
 
 # Notify on Like (using m2m_changed)
 @receiver(m2m_changed, sender=Post.likes.through)
@@ -59,13 +65,13 @@ def like_notification(sender, instance, action, pk_set, **kwargs):
     # pk_set is the set of user IDs that were added/removed
     if action == 'post_add':
         for user_id in pk_set:
-            user = settings.AUTH_USER_MODEL.replace('auth.User', 'auth.models.User') # Logic helper, but better to get user object
             # We need the user instance who liked the post. pk_set has IDs.
-            # However, we can't easily import User here without risk of circular import if not careful,
-            # but getting user model is safe.
             from django.contrib.auth import get_user_model
             User = get_user_model()
-            liker = User.objects.get(pk=user_id)
+            try:
+                liker = User.objects.get(pk=user_id)
+            except User.DoesNotExist:
+                continue
             
             if liker != instance.author:
                 Notification.objects.create(
@@ -77,11 +83,14 @@ def like_notification(sender, instance, action, pk_set, **kwargs):
                 )
 
                 # Send Real-time notification
-                channel_layer = get_channel_layer()
-                async_to_sync(channel_layer.group_send)(
-                    f'notifications_{instance.author.id}',
-                    {
-                        'type': 'send_notification',
-                        'message': f'{liker.username} liked your post'
-                    }
-                )
+                try:
+                    channel_layer = get_channel_layer()
+                    async_to_sync(channel_layer.group_send)(
+                        f'notifications_{instance.author.id}',
+                        {
+                            'type': 'send_notification',
+                            'message': f'{liker.username} liked your post'
+                        }
+                    )
+                except Exception as e:
+                    print(f"Failed to send real-time notification: {e}")

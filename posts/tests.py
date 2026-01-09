@@ -63,3 +63,24 @@ class PostViewTest(TestCase):
         response = self.client.post(reverse('post-delete', kwargs={'pk': self.post.pk}))
         self.assertEqual(response.status_code, 302)
         self.assertFalse(Post.objects.filter(pk=self.post.pk).exists())
+
+    def test_like_other_user_post(self):
+        # Create another user
+        other_user = User.objects.create_user(username='otheruser', password='password123')
+        # Create a post by other user
+        other_post = Post.objects.create(author=other_user, content='Other User Post')
+        
+        # Like the post (simulate clicking the link)
+        # Note: HTTP_REFERER is not set, so it should redirect to 'post-home' or safe backup
+        response = self.client.get(reverse('like-post', kwargs={'pk': other_post.pk}), follow=True)
+        
+        # Check if we were redirected successfully and no errors
+        self.assertEqual(response.status_code, 200) 
+        
+        # Verify like count
+        self.assertEqual(other_post.likes.count(), 1)
+        self.assertTrue(other_post.likes.filter(pk=self.user.pk).exists())
+        
+        # Unlike the post
+        response = self.client.get(reverse('like-post', kwargs={'pk': other_post.pk}), follow=True)
+        self.assertEqual(other_post.likes.count(), 0)

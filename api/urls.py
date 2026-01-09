@@ -8,7 +8,7 @@ from rest_framework_simplejwt.views import (
 
 router = DefaultRouter()
 router.register(r'users', UserViewSet)
-router.register(r'posts', PostViewSet)
+router.register(r'posts', PostViewSet, basename='api-post')
 router.register(r'comments', CommentViewSet)
 
 urlpatterns = [
