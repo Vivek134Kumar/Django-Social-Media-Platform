@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container-fluid" style="height: calc(100vh - 100px);">
+    <div class="row h-100">
+        <div class="col-md-8 offset-md-2 h-100">
+            <div class="card h-100 d-flex flex-column shadow-sm border-0">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h5 class="mb-0 fw-bold">Chat</h5>
+                </div>
+                <div class="card-body flex-grow-1 overflow-auto" id="chat-log" style="background-color: #f9fafb;">
+                    {% for message in messages %}
+                        <div class="d-flex mb-3 {% if message.sender == user %}justify-content-end{% endif %}">
+                            <div class="{% if message.sender == user %}chat-bubble-sender{% else %}chat-bubble-receiver{% endif %}">
+                                {% if message.sender != user %}
+                                <small class="fw-bold d-block mb-1">{{ message.sender.username }}</small>
+                                {% endif %}
+                                <div>{{ message.content }}</div>
+                                <small class="opacity-75 d-block text-end mt-1" style="font-size: 0.7em;">
+                                    {{ message.timestamp|date:"H:i" }}
+                                </small>
+                            </div>
+                        </div>
+                    {% empty %}
+                        <div class="text-center text-muted my-5">
+                            <p>No messages yet. Say hi!</p>
+                        </div>
+                    {% endfor %}
+                </div>
+                <div class="card-footer bg-white border-top p-3">
+                    <div class="input-group">
+                        <input id="chat-message-input" type="text" class="form-control border-0 bg-light" placeholder="Type a message..." style="padding: 12px; border-radius: 24px 0 0 24px;">
+                        <button id="chat-message-submit" class="btn btn-primary px-4" style="border-radius: 0 24px 24px 0;">Send</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{ room.id|json_script:"room-id" }}
+{{ user.id|json_script:"user-id" }}
+
+<script>
+    const roomId = JSON.parse(document.getElementById('room-id').textContent);
+    const userId = JSON.parse(document.getElementById('user-id').textContent);
+
+    const chatSocket = new WebSocket(
+        'ws://'
+        + window.location.host
+        + '/ws/chat/'
+        + roomId
+        + '/'
+    );
+
+    chatSocket.onmessage = function(e) {
+        const data = JSON.parse(e.data);
+        const chatLog = document.querySelector('#chat-log');
+        
+        // Create wrapper
+        let wrapperDiv = document.createElement('div');
+        wrapperDiv.className = 'd-flex mb-3';
+        
+        let bubbleDiv = document.createElement('div');
+        
+        if (data.sender_username === "{{ user.username }}") {
+             wrapperDiv.classList.add('justify-content-end');
+             bubbleDiv.className = 'chat-bubble-sender';
+        } else {
+             bubbleDiv.className = 'chat-bubble-receiver';
+             // Add username label for receiver
+             let nameLabel = document.createElement('small');
+             nameLabel.className = 'fw-bold d-block mb-1';
+             nameLabel.textContent = data.sender_username;
+             bubbleDiv.appendChild(nameLabel);
+        }
+        
+        let contentDiv = document.createElement('div');
+        contentDiv.textContent = data.message;
+        bubbleDiv.appendChild(contentDiv);
+        
+        wrapperDiv.appendChild(bubbleDiv);
+        chatLog.appendChild(wrapperDiv);
+        chatLog.scrollTop = chatLog.scrollHeight;
+    };
+
+    chatSocket.onclose = function(e) {
+        console.error('Chat socket closed unexpectedly');
+    };
+
+    document.querySelector('#chat-message-input').focus();
+    document.querySelector('#chat-message-input').onkeyup = function(e) {
+        if (e.keyCode === 13) {  // enter, return
+            document.querySelector('#chat-message-submit').click();
+        }
+    };
+
+    document.querySelector('#chat-message-submit').onclick = function(e) {
+        const messageInputDom = document.querySelector('#chat-message-input');
+        const message = messageInputDom.value;
+        
+        if (message.trim() !== "") {
+            chatSocket.send(JSON.stringify({
+                'message': message,
+                'sender_id': userId
+            }));
+            messageInputDom.value = '';
+        }
+    };
+    
+    // Scroll to bottom on load
+    const chatLog = document.getElementById('chat-log');
+    chatLog.scrollTop = chatLog.scrollHeight;
+</script>
+{% endblock content %}

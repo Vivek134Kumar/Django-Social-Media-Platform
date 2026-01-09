@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8 offset-md-2">
+        <h2>Your Chats</h2>
+        <div class="list-group">
+            {% for room in rooms %}
+                <a href="{% url 'chat-room' room.id %}" class="list-group-item list-group-item-action">
+                    Chat with 
+                    {% for participant in room.participants.all %}
+                        {% if participant != user %}
+                            {{ participant.username }}
+                        {% endif %}
+                    {% endfor %}
+                </a>
+            {% empty %}
+                <div class="text-center my-4">
+                    <p>No active chats.</p>
+                    <a href="{% url 'search_users' %}" class="btn btn-primary">Find Friends to Chat</a>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock content %}
